@@ -133,10 +133,11 @@ export default function SignUpPage() {
                     className="pl-10 border-green-200 dark:border-green-700 focus:border-green-500 dark:focus:border-green-500 dark:bg-gray-900 dark:text-white"
                     required
                     minLength={8}
+                    maxLength={20}
                   />
                 </div>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-                  Must be at least 8 characters
+                  Must be 8 to 20 characters
                 </p>
               </div>
 

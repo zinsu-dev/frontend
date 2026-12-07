@@ -1,10 +1,12 @@
 import axios from 'axios';
 
-const BASE_URL = 'https://backend-production-4c9e.up.railway.app/'; 
-// const BASE_URL="http://127.0.0.1:8000";
+const BASE_URL = import.meta.env.VITE_API_URL
+  || (import.meta.env.DEV
+    ? 'http://127.0.0.1:8000'
+    : 'https://cdi-backend-beta.vercel.app');
 const api = axios.create({
   baseURL: BASE_URL,
-  withCredentials: false, // Changed to false to avoid CORS issues with wildcard origins
+  withCredentials: false,
 });
 
 // Token handling
@@ -37,31 +39,8 @@ export const logout = () => api.post('/auth/logout');
 // GOOGLE OAUTH
 export const googleCallback = (code) => api.get(`/auth/google/callback?code=${code}`);
 
-// UPLOAD
-export const uploadImage = (formData) => {
-  console.log('Uploading image to backend...');
-  console.log('Target URL:', `${BASE_URL}/detection/upload`);
-  for (let pair of formData.entries()) {
-    console.log('FormData:', pair[0], pair[1]);
-  }
-  // Do NOT set Content-Type manually for FormData, let the browser set it with the boundary
-  return api.post('/detection/upload', formData).then(res => {
-    console.log('Upload successful:', res.data);
-    return res;
-  }).catch(err => {
-    console.error('Upload error:', err.message);
-    if (err.response) {
-        console.error('Response status:', err.response.status);
-        console.error('Response data:', err.response.data);
-    } else if (err.request) {
-        console.error('No response received. Request was made but no response.');
-        console.error('Request details:', err.request);
-    } else {
-        console.error('Error setting up request:', err.message);
-    }
-    throw err;
-  });
-};
+// Let the browser set the multipart boundary for FormData requests.
+export const uploadImage = (formData) => api.post('/detection/upload', formData);
 
 // CHAT
 export const sendChat = (data) => api.post('/chat', data);

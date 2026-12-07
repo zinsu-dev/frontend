@@ -5,7 +5,14 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import Header from '../components/layout/Header';
 import { ImageWithFallback } from '../components/figma/ImageWithFallback';
-import { useNavigate } from 'react-router-dom';
+
+interface DiagnosisResult {
+  predicted_class: string;
+  symptoms: string[];
+  treatment: string[];
+  prevention: string[];
+  expert_advice: string;
+}
 
 export default function UploadImage() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -14,21 +21,20 @@ export default function UploadImage() {
   const [error, setError] = useState<string>('');
   const [dragActive, setDragActive] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<DiagnosisResult | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const navigate = useNavigate();
 
   const validateFile = (file: File): boolean => {
-    const validTypes = ['image/jpeg', 'image/jpg', 'image/png'];
-    const maxSize = 5 * 1024 * 1024; // 5MB
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const maxSize = 10 * 1024 * 1024;
 
     if (!validTypes.includes(file.type)) {
-      setError('Please upload a JPG or PNG image only');
+      setError('Please upload a JPG, PNG, or WebP image');
       return false;
     }
 
     if (file.size > maxSize) {
-      setError('Image size must be less than 5MB');
+      setError('Image size must be 10MB or less');
       return false;
     }
 
@@ -39,6 +45,7 @@ export default function UploadImage() {
   const handleFile = (file: File) => {
     if (!validateFile(file)) return;
 
+    setResult(null);
     setSelectedFile(file);
     const reader = new FileReader();
     reader.onloadend = () => {
@@ -77,6 +84,7 @@ export default function UploadImage() {
     setSelectedFile(null);
     setFileName('');
     setError('');
+    setResult(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -88,34 +96,24 @@ export default function UploadImage() {
     setError('');
     setResult(null);
     try {
-      console.log("Starting upload...");
       const formData = new FormData();
       formData.append('image', selectedFile);
-      
-      // Debug: Try direct fetch to see if it works
-      /*
-      const response = await fetch('http://127.0.0.1:8000/detection/upload', {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await response.json();
-      console.log("Fetch response:", data);
-      */
-
       const res = await uploadImage(formData);
-      console.log("Axios response:", res);
       setResult(res.data);
-      
-      // Show result in UI for debugging
-      alert(`Analysis Complete: ${JSON.stringify(res.data)}`);
-      
     } catch (err: any) {
-      console.error("Analysis error:", err);
-      setError(err.response?.data?.message || err.message || 'Image analysis failed');
+      setError(err.response?.data?.detail || err.response?.data?.message || err.message || 'Image analysis failed');
     } finally {
       setLoading(false);
     }
   };
+
+  const resultSections: { title: string; items: string[] }[] = result
+    ? [
+        { title: 'Symptoms', items: result.symptoms },
+        { title: 'Recommended treatment', items: result.treatment },
+        { title: 'Prevention', items: result.prevention },
+      ]
+    : [];
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-green-50 to-white flex flex-col">
@@ -134,7 +132,7 @@ export default function UploadImage() {
             ref={fileInputRef}
             type="file"
             onChange={handleFileSelect}
-            accept="image/jpeg,image/jpg,image/png"
+            accept="image/jpeg,image/png,image/webp"
             className="hidden"
           />
 
@@ -168,7 +166,7 @@ export default function UploadImage() {
 
               <div className="mt-6 pt-6 border-t border-green-100">
                 <p className="text-sm text-neutral-600 mb-2">Supported formats:</p>
-                <p className="text-sm text-neutral-500">JPG, PNG (max 5MB)</p>
+                <p className="text-sm text-neutral-500">JPG, PNG, WebP (max 10MB)</p>
               </div>
             </div>
           ) : (
@@ -214,9 +212,10 @@ export default function UploadImage() {
                 </Button>
                 <Button
                   onClick={handleAnalyze}
+                  disabled={loading}
                   className="flex-1 bg-green-600 hover:bg-green-700"
                 >
-                  Analyze Image
+                  {loading ? 'Analyzing...' : 'Analyze Image'}
                 </Button>
               </div>
             </div>
@@ -229,6 +228,22 @@ export default function UploadImage() {
             </div>
           )}
         </Card>
+
+        {result && (
+          <Card className="mt-6 p-6 border-green-100">
+            <h2 className="text-green-900 mb-4">Analysis Result</h2>
+            <h3 className="text-lg text-green-800 mb-3">{result.predicted_class}</h3>
+            {resultSections.map(({ title, items }) => (
+              <section key={title} className="mb-4">
+                <h4 className="font-medium text-neutral-800 mb-1">{title}</h4>
+                <ul className="list-disc pl-5 text-sm text-neutral-600">
+                  {items.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}
+                </ul>
+              </section>
+            ))}
+            <p className="text-sm text-neutral-700">{result.expert_advice}</p>
+          </Card>
+        )}
 
         <Card className="mt-6 p-6 border-green-100 bg-green-50">
           <h3 className="text-green-900 mb-2 text-sm">About Image Processing</h3>

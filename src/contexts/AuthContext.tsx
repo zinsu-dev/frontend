@@ -28,25 +28,28 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   // Fetch user on mount if token exists
   useEffect(() => {
     const token = localStorage.getItem('token');
-    if (token) {
-      setLoading(true);
-      getUser()
-        .then(res => {
-          setUser(res.data);
-          setIsAuthenticated(true);
-        })
-        .catch(() => {
-          setUser(null);
-          setIsAuthenticated(false);
-        })
-        .finally(() => setLoading(false));
+    if (!token) {
+      setLoading(false);
+      return;
     }
+
+    getUser()
+      .then(res => {
+        setUser({ ...res.data, name: res.data.fullname || res.data.name });
+        setIsAuthenticated(true);
+      })
+      .catch(() => {
+        localStorage.removeItem('token');
+        setUser(null);
+        setIsAuthenticated(false);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -56,15 +59,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiLogin({ email, password });
       localStorage.setItem('token', res.data.token);
       const userRes = await getUser();
-      setUser(userRes.data);
+      setUser({ ...userRes.data, name: userRes.data.fullname || userRes.data.name });
       setIsAuthenticated(true);
     } catch (err: any) {
       console.error('Login error details:', err);
-      let errorMessage = err.response?.data?.message || err.message || 'Login failed';
+      let errorMessage = err.response?.data?.detail || err.response?.data?.message || err.message || 'Login failed';
       if (err.message === 'Network Error') {
         errorMessage = 'Unable to connect to the server. Please check your internet connection or try again later.';
       }
       setError(errorMessage);
+      localStorage.removeItem('token');
       setIsAuthenticated(false);
       setUser(null);
       throw err;
@@ -77,17 +81,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError('');
     try {
-      const res = await apiSignup({ email, password, name });
+      const res = await apiSignup({ email, password, fullname: name });
       localStorage.setItem('token', res.data.token);
       const userRes = await getUser();
-      setUser(userRes.data);
+      setUser({ ...userRes.data, name: userRes.data.fullname || userRes.data.name });
       setIsAuthenticated(true);
     } catch (err: any) {
-      let errorMessage = err.response?.data?.message || err.message || 'Signup failed';
+      let errorMessage = err.response?.data?.detail || err.response?.data?.message || err.message || 'Signup failed';
       if (err.message === 'Network Error') {
         errorMessage = 'Unable to connect to the server. Please check your internet connection or try again later.';
       }
       setError(errorMessage);
+      localStorage.removeItem('token');
       setIsAuthenticated(false);
       setUser(null);
       throw err;
