@@ -2250,13 +2250,29 @@ html {
 .chat-layout {
   min-height: 0;
   overflow: hidden;
+  width: 100%;
 }
 
 .chat-transcript {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overscroll-behavior: contain;
   scrollbar-color: rgba(22, 163, 74, 0.55) transparent;
   scrollbar-width: thin;
+}
+
+.chat-content-width {
+  width: 100%;
+  max-width: 56rem;
+  margin-inline: auto;
+}
+
+.chat-message-column {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: 100%;
 }
 
 .chat-transcript::-webkit-scrollbar {
@@ -2292,6 +2308,9 @@ html {
 
 .chat-composer {
   flex: 0 0 auto;
+  width: 100%;
+  max-width: 56rem;
+  margin-inline: auto;
 }
 
 @property --tw-translate-x {

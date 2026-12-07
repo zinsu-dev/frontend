@@ -56,11 +56,12 @@ function DashboardContent() {
     <div className="chat-viewport bg-gradient-to-b from-green-50 to-white dark:from-gray-900 dark:to-gray-950 flex flex-col">
       <Header />
 
-      <main className="chat-layout flex-1 container mx-auto px-4 py-6 flex flex-col max-w-4xl">
+      <main className="chat-layout flex-1 w-full px-4 py-6 flex flex-col">
         {/* Chat Messages */}
-        <div className="chat-transcript flex-1 overflow-y-auto mb-4 space-y-4">
+        <div className="chat-transcript flex-1 overflow-y-auto mb-4">
+          <div className="chat-content-width chat-message-column space-y-4">
           {!currentSession || currentSession.messages.length === 0 ? (
-            <div className="flex items-center justify-center h-full">
+            <div className="flex flex-1 items-center justify-center">
               <Card className="p-8 border-green-100 dark:border-green-800 dark:bg-gray-800 text-center max-w-md">
                 <div className="rounded-full bg-green-100 dark:bg-green-900/30 w-16 h-16 flex items-center justify-center mx-auto mb-4">
                   <Camera className="h-8 w-8 text-green-600 dark:text-green-400" />
@@ -209,6 +210,7 @@ function DashboardContent() {
             </>
           )}
           <div ref={messagesEndRef} />
+          </div>
         </div>
 
         {/* Input Area */}

@@ -106,9 +106,9 @@ function ChatViewContent() {
     <div className="chat-viewport bg-gradient-to-b from-green-50 to-white flex flex-col">
       <Header />
 
-      <main className="chat-layout flex-1 container mx-auto px-4 py-6 flex flex-col max-w-4xl">
+      <main className="chat-layout flex-1 w-full px-4 py-6 flex flex-col">
         {/* Back Button */}
-        <div className="mb-4">
+        <div className="chat-content-width mb-4">
           <Button variant="ghost" onClick={() => navigate('/chat-history')} className="gap-2">
             <ArrowLeft className="h-4 w-4" />
             Back to History
@@ -116,8 +116,9 @@ function ChatViewContent() {
         </div>
 
         {/* Chat Messages */}
-        <div className="chat-transcript flex-1 overflow-y-auto mb-4 space-y-4">
-          {currentSession.messages.map((message) => (
+        <div className="chat-transcript flex-1 overflow-y-auto mb-4">
+          <div className="chat-content-width chat-message-column space-y-4">
+            {currentSession.messages.map((message) => (
             <div
               key={message.id}
               className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -194,8 +195,9 @@ function ChatViewContent() {
                 </Card>
               )}
             </div>
-          ))}
-          <div ref={messagesEndRef} />
+            ))}
+            <div ref={messagesEndRef} />
+          </div>
         </div>
 
         {/* Continue Chat Input */}
