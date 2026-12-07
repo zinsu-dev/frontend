@@ -2241,6 +2241,26 @@ html {
   font-size: var(--font-size);
 }
 
+.chat-viewport {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.chat-layout {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-transcript {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.chat-composer {
+  flex: 0 0 auto;
+}
+
 @property --tw-translate-x {
   syntax: "*";
   inherits: false;

@@ -53,12 +53,12 @@ function DashboardContent() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white dark:from-gray-900 dark:to-gray-950 flex flex-col">
+    <div className="chat-viewport bg-gradient-to-b from-green-50 to-white dark:from-gray-900 dark:to-gray-950 flex flex-col">
       <Header />
 
-      <main className="flex-1 container mx-auto px-4 py-6 flex flex-col max-w-4xl">
+      <main className="chat-layout flex-1 container mx-auto px-4 py-6 flex flex-col max-w-4xl">
         {/* Chat Messages */}
-        <div className="flex-1 overflow-y-auto mb-4 space-y-4">
+        <div className="chat-transcript flex-1 overflow-y-auto mb-4 space-y-4">
           {!currentSession || currentSession.messages.length === 0 ? (
             <div className="flex items-center justify-center h-full">
               <Card className="p-8 border-green-100 dark:border-green-800 dark:bg-gray-800 text-center max-w-md">
@@ -212,7 +212,7 @@ function DashboardContent() {
         </div>
 
         {/* Input Area */}
-        <Card className="border-green-100 dark:border-green-800 dark:bg-gray-800 shadow-lg">
+        <Card className="chat-composer border-green-100 dark:border-green-800 dark:bg-gray-800 shadow-lg">
           {selectedImage && (
             <div className="p-4 border-b border-green-100 dark:border-green-800">
               <div className="relative inline-block">

@@ -103,10 +103,10 @@ function ChatViewContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-green-50 to-white flex flex-col">
+    <div className="chat-viewport bg-gradient-to-b from-green-50 to-white flex flex-col">
       <Header />
 
-      <main className="flex-1 container mx-auto px-4 py-6 flex flex-col max-w-4xl">
+      <main className="chat-layout flex-1 container mx-auto px-4 py-6 flex flex-col max-w-4xl">
         {/* Back Button */}
         <div className="mb-4">
           <Button variant="ghost" onClick={() => navigate('/chat-history')} className="gap-2">
@@ -116,7 +116,7 @@ function ChatViewContent() {
         </div>
 
         {/* Chat Messages */}
-        <div className="flex-1 overflow-y-auto mb-4 space-y-4">
+        <div className="chat-transcript flex-1 overflow-y-auto mb-4 space-y-4">
           {currentSession.messages.map((message) => (
             <div
               key={message.id}
@@ -199,7 +199,7 @@ function ChatViewContent() {
         </div>
 
         {/* Continue Chat Input */}
-        <Card className="border-green-100 shadow-lg">
+        <Card className="chat-composer border-green-100 shadow-lg">
           {selectedImage && (
             <div className="p-4 border-b border-green-100">
               <div className="relative inline-block">
