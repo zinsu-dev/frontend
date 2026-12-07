@@ -2283,6 +2283,10 @@ html {
   background: transparent;
 }
 
+.chat-transcript::-webkit-scrollbar-button {
+  display: none;
+}
+
 .chat-transcript::-webkit-scrollbar-thumb {
   background-color: rgba(22, 163, 74, 0.55);
   background-clip: content-box;
