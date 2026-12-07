@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useRef, useState, ReactNode } from 'react';
 import { uploadImage } from '../api';
 
 export interface Message {
@@ -35,6 +35,7 @@ const ChatContext = createContext<ChatContextType | undefined>(undefined);
 export function ChatProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [currentSession, setCurrentSession] = useState<ChatSession | null>(null);
+  const currentSessionRef = useRef<ChatSession | null>(null);
 
   const createNewSession = () => {
     const newSession: ChatSession = {
@@ -42,40 +43,40 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       messages: [],
       date: new Date(),
     };
+    currentSessionRef.current = newSession;
     setCurrentSession(newSession);
   };
 
   const addMessage = (message: Message) => {
-    if (!currentSession) {
-      createNewSession();
-    }
-    
-    setCurrentSession(prev => {
-      if (!prev) return null;
-      const updated = {
-        ...prev,
-        messages: [...prev.messages, message],
-        thumbnail: message.image || prev.thumbnail,
-      };
-      
-      // Update sessions list
-      setSessions(prevSessions => {
-        const existingIndex = prevSessions.findIndex(s => s.id === prev.id);
-        if (existingIndex >= 0) {
-          const newSessions = [...prevSessions];
-          newSessions[existingIndex] = updated;
-          return newSessions;
-        }
+    const session = currentSessionRef.current ?? {
+      id: Date.now().toString(),
+      messages: [],
+      date: new Date(),
+    };
+    const updated = {
+      ...session,
+      messages: [...session.messages, message],
+      thumbnail: message.image || session.thumbnail,
+    };
+
+    currentSessionRef.current = updated;
+    setCurrentSession(updated);
+    setSessions(prevSessions => {
+      const existingIndex = prevSessions.findIndex(item => item.id === updated.id);
+      if (existingIndex < 0) {
         return [...prevSessions, updated];
-      });
-      
-      return updated;
+      }
+
+      const newSessions = [...prevSessions];
+      newSessions[existingIndex] = updated;
+      return newSessions;
     });
   };
 
   const loadSession = (sessionId: string) => {
     const session = sessions.find(s => s.id === sessionId);
     if (session) {
+      currentSessionRef.current = session;
       setCurrentSession(session);
     }
   };
