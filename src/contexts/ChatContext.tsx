@@ -1,16 +1,20 @@
-import { createContext, useContext, useRef, useState, ReactNode } from 'react';
-import { uploadImage } from '../api';
+import { createContext, useCallback, useContext, useRef, useState, ReactNode } from 'react';
+import { getChatSession, sendChat } from '../api';
 
 export interface Message {
   id: string;
   type: 'user' | 'ai';
   text?: string;
   image?: string;
+  hasImage?: boolean;
   diagnosis?: {
     disease: string;
     symptoms: string[];
     treatment: string[];
+    prevention?: string[];
+    expertAdvice?: string;
   };
+  contextRelated?: boolean;
   timestamp: Date;
 }
 
@@ -24,13 +28,35 @@ export interface ChatSession {
 interface ChatContextType {
   sessions: ChatSession[];
   currentSession: ChatSession | null;
-  createNewSession: () => void;
+  createNewSession: () => string;
   addMessage: (message: Message) => void;
-  loadSession: (sessionId: string) => void;
-  analyzeImage: (imageUrl: string) => Promise<void>;
+  loadSession: (sessionId: string) => Promise<void>;
+  sendMessage: (text: string, image?: string | null) => Promise<void>;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
+
+function mapServerMessage(message: any): Message {
+  const diagnosis = message.diagnosis;
+  return {
+    id: message.id,
+    type: message.type === 'user' ? 'user' : 'ai',
+    text: message.text,
+    image: message.image,
+    hasImage: message.has_image || Boolean(message.image),
+    diagnosis: diagnosis
+      ? {
+          disease: diagnosis.predicted_class || diagnosis.disease || 'Unknown',
+          symptoms: diagnosis.symptoms || [],
+          treatment: diagnosis.treatment || [],
+          prevention: diagnosis.prevention || [],
+          expertAdvice: diagnosis.expert_advice,
+        }
+      : undefined,
+    contextRelated: message.context_related,
+    timestamp: new Date(message.timestamp),
+  };
+}
 
 export function ChatProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -39,12 +65,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const createNewSession = () => {
     const newSession: ChatSession = {
-      id: Date.now().toString(),
+      id: crypto.randomUUID(),
       messages: [],
       date: new Date(),
     };
     currentSessionRef.current = newSession;
     setCurrentSession(newSession);
+    return newSession.id;
   };
 
   const addMessage = (message: Message) => {
@@ -73,56 +100,64 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const loadSession = (sessionId: string) => {
-    const session = sessions.find(s => s.id === sessionId);
-    if (session) {
-      currentSessionRef.current = session;
-      setCurrentSession(session);
-    }
-  };
+  const loadSession = useCallback(async (sessionId: string) => {
+    const response = await getChatSession(sessionId);
+    const session: ChatSession = {
+      id: response.data.id,
+      date: new Date(response.data.date),
+      messages: response.data.messages.map(mapServerMessage),
+    };
 
-  const analyzeImage = async (imageUrl: string) => {
-    try {
-      // Convert base64 to File object
-      const arr = imageUrl.split(',');
-      const mime = arr[0].match(/:(.*?);/)[1];
-      const bstr = atob(arr[1]);
-      let n = bstr.length;
-      const u8arr = new Uint8Array(n);
-      while (n--) {
-        u8arr[n] = bstr.charCodeAt(n);
+    currentSessionRef.current = session;
+    setCurrentSession(session);
+    setSessions(previous => {
+      const existingIndex = previous.findIndex(item => item.id === session.id);
+      if (existingIndex < 0) return [...previous, session];
+      const updated = [...previous];
+      updated[existingIndex] = session;
+      return updated;
+    });
+  }, []);
+
+  const sendMessage = async (text: string, image?: string | null) => {
+    const messageText = text.trim();
+    if (!messageText && !image) return;
+
+    let session = currentSessionRef.current;
+    if (!session) {
+      createNewSession();
+      session = currentSessionRef.current;
+    }
+
+    addMessage({
+      id: crypto.randomUUID(),
+      type: 'user',
+      text: messageText || undefined,
+      image: image || undefined,
+      hasImage: Boolean(image),
+      timestamp: new Date(),
+    });
+
+    let response;
+    if (image) {
+      const [metadata, encoded] = image.split(',');
+      const mime = metadata.match(/data:(.*?);base64/)?.[1];
+      if (!mime || !encoded) {
+        throw new Error('The selected image could not be read. Please choose it again.');
       }
-      const file = new File([u8arr], "image.jpg", { type: mime });
 
+      const binary = atob(encoded);
+      const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
       const formData = new FormData();
-      formData.append('image', file);
-
-      console.log("Sending image to backend for analysis...");
-      const response = await uploadImage(formData);
-      console.log("Backend analysis result:", response.data);
-
-      const aiMessage: Message = {
-        id: Date.now().toString(),
-        type: 'ai',
-        diagnosis: {
-          disease: response.data.predicted_class || 'Unknown Condition',
-          symptoms: response.data.symptoms || ['Analysis complete'],
-          treatment: response.data.treatment || ['Consult an expert'],
-        },
-        timestamp: new Date(),
-      };
-      addMessage(aiMessage);
-
-    } catch (error) {
-      console.error("Analysis failed:", error);
-      const errorMessage: Message = {
-        id: Date.now().toString(),
-        type: 'ai',
-        text: "Sorry, I couldn't analyze the image. Please try again.",
-        timestamp: new Date(),
-      };
-      addMessage(errorMessage);
+      formData.append('session_id', session.id);
+      if (messageText) formData.append('message', messageText);
+      formData.append('image', new File([bytes], 'plant-image', { type: mime }));
+      response = await sendChat(formData);
+    } else {
+      response = await sendChat({ session_id: session.id, message: messageText });
     }
+
+    addMessage(mapServerMessage(response.data.assistant_message));
   };
 
   return (
@@ -132,7 +167,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       createNewSession,
       addMessage,
       loadSession,
-      analyzeImage,
+      sendMessage,
     }}>
       {children}
     </ChatContext.Provider>

@@ -4,16 +4,17 @@ import { Button } from '../components/ui/button';
 import { Textarea } from '../components/ui/textarea';
 import { Card } from '../components/ui/card';
 import Header from '../components/layout/Header';
-import { ChatProvider, useChat, Message } from '../contexts/ChatContext';
+import { ChatProvider, useChat } from '../contexts/ChatContext';
 import { ImageWithFallback } from '../components/figma/ImageWithFallback';
 import CameraCapture from '../components/CameraCapture';
 import { motion, AnimatePresence } from 'motion/react';
 
 function DashboardContent() {
-  const { currentSession, addMessage, analyzeImage, createNewSession } = useChat();
+  const { currentSession, sendMessage } = useChat();
   const [inputText, setInputText] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState('');
   const [showCamera, setShowCamera] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -36,34 +37,16 @@ function DashboardContent() {
   const handleSendMessage = async () => {
     if (!selectedImage && !inputText.trim()) return;
 
-    if (!currentSession) {
-      createNewSession();
-    }
-
-    if (inputText.trim()) {
-      const textMessage: Message = {
-        id: Date.now().toString(),
-        type: 'user',
-        text: inputText,
-        timestamp: new Date(),
-      };
-      addMessage(textMessage);
+    setAnalyzing(true);
+    setError('');
+    try {
+      await sendMessage(inputText, selectedImage);
       setInputText('');
-    }
-
-    if (selectedImage) {
-      const imageMessage: Message = {
-        id: Date.now().toString(),
-        type: 'user',
-        image: selectedImage,
-        timestamp: new Date(),
-      };
-      addMessage(imageMessage);
-      
-      setAnalyzing(true);
-      await analyzeImage(selectedImage);
+      setSelectedImage(null);
+    } catch (err: any) {
+      setError(err.response?.data?.detail || err.message || 'Message could not be sent');
+    } finally {
       setAnalyzing(false);
-      // Don't clear the image - keep it visible
     }
 
     setTimeout(scrollToBottom, 100);
@@ -118,6 +101,7 @@ function DashboardContent() {
                     </Card>
                   ) : (
                     <Card className="max-w-[85%] p-5 border-green-100 dark:border-green-800 bg-white dark:bg-gray-800">
+                      {message.text && <p className="text-sm text-neutral-700 dark:text-neutral-300">{message.text}</p>}
                       {message.diagnosis && (
                         <motion.div
                           initial={{ opacity: 0 }}
@@ -179,6 +163,24 @@ function DashboardContent() {
                               ))}
                             </ul>
                           </motion.div>
+                          {message.diagnosis.prevention?.length ? (
+                            <div>
+                              <h4 className="text-sm text-neutral-700 dark:text-neutral-300 mb-2">Prevention:</h4>
+                              <ul className="space-y-1">
+                                {message.diagnosis.prevention.map((step, idx) => (
+                                  <li key={idx} className="text-sm text-neutral-600 dark:text-neutral-400">
+                                    <span className="text-green-600 dark:text-green-400 mr-2">•</span>
+                                    {step}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
+                          {message.diagnosis.expertAdvice && (
+                            <p className="text-sm text-neutral-600 dark:text-neutral-400">
+                              {message.diagnosis.expertAdvice}
+                            </p>
+                          )}
                         </motion.div>
                       )}
                     </Card>
@@ -234,7 +236,7 @@ function DashboardContent() {
               type="file"
               ref={fileInputRef}
               onChange={handleImageSelect}
-              accept="image/jpeg,image/png,image/jpg"
+              accept="image/jpeg,image/png,image/webp"
               className="hidden"
             />
 
@@ -271,13 +273,14 @@ function DashboardContent() {
 
             <Button
               onClick={handleSendMessage}
-              disabled={!selectedImage && !inputText.trim()}
+              disabled={analyzing || (!selectedImage && !inputText.trim())}
               className="flex-shrink-0 bg-green-600 hover:bg-green-700"
               size="icon"
             >
               <Send className="h-5 w-5" />
             </Button>
           </div>
+          {error && <p role="alert" className="px-4 pb-4 text-sm text-red-600">{error}</p>}
         </Card>
 
         <AnimatePresence>

@@ -47,6 +47,8 @@ export const sendChat = (data) => api.post('/chat', data);
 
 // HISTORY
 export const getHistory = () => api.get('/history');
+export const getChatSession = (sessionId) =>
+  api.get(`/history/${encodeURIComponent(sessionId)}`);
 
 // PROFILE
 export const getProfile = () => api.get('/profile');

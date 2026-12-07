@@ -4,8 +4,7 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Textarea } from '../components/ui/textarea';
 import Header from '../components/layout/Header';
-import { ChatProvider, useChat, Message } from '../contexts/ChatContext';
-import { sendChat } from '../api';
+import { ChatProvider, useChat } from '../contexts/ChatContext';
 import { ImageWithFallback } from '../components/figma/ImageWithFallback';
 import { useEffect, useState, useRef } from 'react';
 import CameraCapture from '../components/CameraCapture';
@@ -13,19 +12,36 @@ import CameraCapture from '../components/CameraCapture';
 function ChatViewContent() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { sessions, loadSession, currentSession, addMessage } = useChat();
+  const { loadSession, currentSession, sendMessage } = useChat();
   const [inputText, setInputText] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [showCamera, setShowCamera] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingSession, setLoadingSession] = useState(true);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (id) {
-      loadSession(id);
+    if (!id) {
+      setLoadingSession(false);
+      return;
     }
+
+    let active = true;
+    setLoadingSession(true);
+    setError('');
+    loadSession(id)
+      .catch((err) => {
+        if (active) setError(err.response?.data?.detail || 'Failed to load this chat');
+      })
+      .finally(() => {
+        if (active) setLoadingSession(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [id, loadSession]);
 
   const scrollToBottom = () => {
@@ -48,51 +64,24 @@ function ChatViewContent() {
     setLoading(true);
     setError('');
     try {
-      let payload: any = {};
-      if (inputText.trim()) payload.message = inputText;
-      if (selectedImage) {
-        // Convert base64 to File object if needed
-        const arr = selectedImage.split(',');
-        const mime = arr[0].match(/:(.*?);/)[1];
-        const bstr = atob(arr[1]);
-        let n = bstr.length;
-        const u8arr = new Uint8Array(n);
-        while (n--) {
-          u8arr[n] = bstr.charCodeAt(n);
-        }
-        const file = new File([u8arr], 'chat-image.png', { type: mime });
-        const formData = new FormData();
-        formData.append('image', file);
-        if (inputText.trim()) formData.append('message', inputText);
-        const res = await sendChat(formData);
-        addMessage({
-          id: Date.now().toString(),
-          type: 'user',
-          text: inputText,
-          image: selectedImage,
-          timestamp: new Date(),
-        });
-        addMessage(res.data);
-        setInputText('');
-        // Don't clear the image - keep it visible
-      } else {
-        const res = await sendChat(payload);
-        addMessage({
-          id: Date.now().toString(),
-          type: 'user',
-          text: inputText,
-          timestamp: new Date(),
-        });
-        addMessage(res.data);
-        setInputText('');
-      }
+      await sendMessage(inputText, selectedImage);
+      setInputText('');
+      setSelectedImage(null);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to send message');
+      setError(err.response?.data?.detail || err.message || 'Failed to send message');
     } finally {
       setLoading(false);
       setTimeout(scrollToBottom, 100);
     }
   };
+
+  if (!currentSession && loadingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" role="status">
+        Loading chat...
+      </div>
+    );
+  }
 
   if (!currentSession) {
     return (
@@ -102,7 +91,7 @@ function ChatViewContent() {
           <Card className="p-8 border-green-100 text-center">
             <h3 className="text-green-900 mb-2">Chat Not Found</h3>
             <p className="text-neutral-600 mb-6">
-              This chat session doesn't exist or has been deleted.
+              {error || "This chat session doesn't exist or has been deleted."}
             </p>
             <Button onClick={() => navigate('/chat-history')} className="bg-green-600 hover:bg-green-700">
               Back to History
@@ -145,9 +134,13 @@ function ChatViewContent() {
                       />
                     </div>
                   )}
+                  {message.hasImage && !message.image && (
+                    <p className="text-sm">Plant image analyzed</p>
+                  )}
                 </Card>
               ) : (
                 <Card className="max-w-[85%] p-5 border-green-100 bg-white">
+                  {message.text && <p className="text-sm text-neutral-700 mb-3">{message.text}</p>}
                   {message.diagnosis && (
                     <div className="space-y-4">
                       <div>
@@ -180,6 +173,22 @@ function ChatViewContent() {
                           ))}
                         </ul>
                       </div>
+                      {message.diagnosis.prevention?.length ? (
+                        <div>
+                          <h4 className="text-sm text-neutral-700 mb-2">Prevention:</h4>
+                          <ul className="space-y-1">
+                            {message.diagnosis.prevention.map((step, idx) => (
+                              <li key={idx} className="text-sm text-neutral-600">
+                                <span className="text-green-600 mr-2">•</span>
+                                {step}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                      {message.diagnosis.expertAdvice && (
+                        <p className="text-sm text-neutral-600">{message.diagnosis.expertAdvice}</p>
+                      )}
                     </div>
                   )}
                 </Card>
@@ -214,16 +223,7 @@ function ChatViewContent() {
               type="file"
               ref={fileInputRef}
               onChange={handleImageSelect}
-              accept="image/jpeg,image/png,image/jpg"
-              className="hidden"
-            />
-
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleImageSelect}
-              accept="image/jpeg,image/png,image/jpg"
-              capture="environment"
+              accept="image/jpeg,image/png,image/webp"
               className="hidden"
             />
 
@@ -260,7 +260,7 @@ function ChatViewContent() {
 
             <Button
               onClick={handleSendMessage}
-              disabled={!selectedImage && !inputText.trim()}
+              disabled={loading || (!selectedImage && !inputText.trim())}
               className="flex-shrink-0 bg-green-600 hover:bg-green-700"
               size="icon"
             >
